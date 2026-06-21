@@ -1,0 +1,614 @@
+{
+  "name": "Ingestion from a certain Google Drive folder",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "\n\n🟢 (Insertion):\nTriggers automatically whenever a new file is added to the watched Google Drive folder.\n1. Downloads the binary file payload.\n2. Extracts content (optimized for PDFs).\n3. Slices text, generates embeddings via OpenAI, and saves vectors directly into pgvector (PostgreSQL) alongside 'file_id' and 'file_name' metadata.\n4. Pushes a success alert to Telegram.\n",
+        "height": 640,
+        "width": 1888,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -400,
+        -1664
+      ],
+      "typeVersion": 1,
+      "id": "42c278ff-3f84-4886-a466-463d00e3e3e2",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_DRIVE_FOLDER_ID",
+          "mode": "list",
+          "cachedResultName": "Company Knowledge Base",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/YOUR_GOOGLE_DRIVE_FOLDER_ID"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        -1392
+      ],
+      "id": "0de0320d-2a72-495b-bb4e-30eca31a4aac",
+      "name": "When file is created",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "EYxrYMDIhtI00oG1",
+          "name": "Google Drive 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        320,
+        -1392
+      ],
+      "id": "fd00c75d-19f7-49cc-9656-ec8f76266807",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [
+        688,
+        -1392
+      ],
+      "id": "5aca19ca-e14c-455a-a5aa-ef535746eab2",
+      "name": "Postgres PGVector Store",
+      "credentials": {
+        "postgres": {
+          "id": "ciPeYr66UGLIOT6o",
+          "name": "company-db"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        -1232
+      ],
+      "id": "0b7a63bf-2df9-40dc-a961-4ccbf0462601",
+      "name": "Embeddings OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "3IFSresEw7AeTTRf",
+          "name": "OpenAI - Mojtaba"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "file_id",
+                "value": "={{ $('When file is created').item.json.id }}"
+              },
+              {
+                "name": "file_name",
+                "value": "={{ $('When file is created').item.json.name }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        848,
+        -1184
+      ],
+      "id": "d5fdfaf0-83ae-4ccc-aa0f-1c9bb1f2d8c9",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        32,
+        -1392
+      ],
+      "id": "bccff84f-2921-4879-a8d0-c3b78be506c2",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "EYxrYMDIhtI00oG1",
+          "name": "Google Drive 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM n8n_vectors \nWHERE metadata->>'file_id' = '{{ $json.id }}';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        864,
+        -640
+      ],
+      "id": "c858e21e-af68-4d04-9466-817c31a1f12a",
+      "name": "Delete from database",
+      "credentials": {
+        "postgres": {
+          "id": "ciPeYr66UGLIOT6o",
+          "name": "company-db"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -288,
+        -640
+      ],
+      "id": "07891bb5-db3c-4d07-ac01-cc8f06b1e124",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const trashed = $('Google Drive Search').all().map(i => i.json);\n  const seenRows = $('Get seen IDs').all().map(i => i.json.file_id);\n  \n  const newlyTrashed = trashed.filter(f => !seenRows.includes(f.id));\n  \n  return newlyTrashed.map(f => ({ json: f }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        -640
+      ],
+      "id": "000c8cc7-5932-4759-96a4-b0fb87a6b986",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO trashed_files_seen (file_id) VALUES ('{{ $('Code in JavaScript').item.json.id }}')\n  ON CONFLICT (file_id) DO NOTHING;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1072,
+        -640
+      ],
+      "id": "b94d49e9-ac8c-4ec4-9500-578a71b6ea1d",
+      "name": "Delete from database2",
+      "credentials": {
+        "postgres": {
+          "id": "ciPeYr66UGLIOT6o",
+          "name": "company-db"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT file_id FROM trashed_files_seen;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        64,
+        -528
+      ],
+      "id": "32f7e852-9935-48a1-ac52-d0bd868ff79c",
+      "name": "Get seen IDs",
+      "credentials": {
+        "postgres": {
+          "id": "ciPeYr66UGLIOT6o",
+          "name": "company-db"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "filter": {
+          "folderId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_DRIVE_FOLDER_ID",
+            "mode": "list",
+            "cachedResultName": "Company Knowledge Base",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/YOUR_GOOGLE_DRIVE_FOLDER_ID"
+          },
+          "whatToSearch": "files",
+          "includeTrashed": true
+        },
+        "options": {
+          "fields": [
+            "trashed",
+            "id",
+            "name",
+            "kind"
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        48,
+        -768
+      ],
+      "id": "d1fcce35-f7da-4724-a1ad-2d9382a1a911",
+      "name": "Google Drive Search",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "EYxrYMDIhtI00oG1",
+          "name": "Google Drive 2"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        272,
+        -640
+      ],
+      "id": "b8acab21-2d71-47bc-995e-4ec49317e790",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "52381cd5-8a7d-4cab-bf46-9cfb9796cf32",
+              "leftValue": "={{ $json.trashed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        640,
+        -640
+      ],
+      "id": "c7e24ccd-326d-4b35-9780-82fd280c845a",
+      "name": "If"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -1392
+      ],
+      "id": "607fb649-89a1-4e51-85cc-6cb8bba3d239",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "content": "\n🔴 (Deletion/Sync):\nRuns on a 1-minute schedule cron to handle real-time file deletions.\n1. Polls Google Drive to catch files with the `trashed: true` flag.\n2. Runs a JavaScript comparison against a state tracking table (`trashed_files_seen`).\n3. If a newly trashed file is detected, it wipes all corresponding vector chunks out of `n8n_vectors` by filtering on `metadata->>'file_id'`, updates the state table, and pings Telegram.",
+        "height": 640,
+        "width": 1888,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -400,
+        -976
+      ],
+      "typeVersion": 1,
+      "id": "2fe7cefd-dbf9-41f1-9c1b-c7abd9bb25f3",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=A file has been deleted from the knowledge base:\n\n\nname: {{ $('Code in JavaScript').item.json.name }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        -640
+      ],
+      "id": "b578460c-3880-42ac-8e62-956316967045",
+      "name": "get notified",
+      "webhookId": "dc94f57b-1cba-477a-9438-acbe78e34e8e",
+      "credentials": {
+        "telegramApi": {
+          "id": "oR4z8URatl2uDH5j",
+          "name": "Company Data"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=A new file is successfully added to the Google drive: \n\nname: {{ $('When file is created').item.json.name }}\nfile type / extension: {{ $('When file is created').item.json.fullFileExtension }}\n",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1296,
+        -1392
+      ],
+      "id": "a55ac5db-f43d-4bf1-98f9-25fe9f5e93d5",
+      "name": "get notified1",
+      "webhookId": "dc94f57b-1cba-477a-9438-acbe78e34e8e",
+      "credentials": {
+        "telegramApi": {
+          "id": "oR4z8URatl2uDH5j",
+          "name": "Company Data"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "![Company Knowledge Base](https://www.kawtheron.tech/github/ckb_banner.png)",
+        "height": 848,
+        "width": 1248,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -112,
+        -2544
+      ],
+      "typeVersion": 1,
+      "id": "9b9d3c81-472f-4847-ac00-131c433e4fb7",
+      "name": "Sticky Note3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When file is created": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Postgres PGVector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Postgres PGVector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Postgres PGVector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres PGVector Store": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete from database": {
+      "main": [
+        [
+          {
+            "node": "Delete from database2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Google Drive Search",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get seen IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete from database2": {
+      "main": [
+        [
+          {
+            "node": "get notified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get seen IDs": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Google Drive Search": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Delete from database",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "get notified1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "bdb72a5b-f213-4a62-85dc-b405baf6c3d2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "973b5b3d349bb73f757182dbd0b1c10add9b0ad45138e0a1425bad81b9f65e57"
+  },
+  "nodeGroups": [],
+  "id": "kT36hmHnJ4E45AYZ",
+  "tags": []
+}
