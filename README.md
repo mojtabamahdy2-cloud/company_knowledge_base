@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS trashed_files_seen (
 
 ## Acknowledgments
 
-Built together with [Abdelrahman TC](https://github.com/Shots-Ammo) — thanks for the collaboration on this one.
+Built together with [Abdelrahman TC](https://github.com/Abdelrahman-TC) — thanks for the collaboration on this one.
 
 ## License
 
